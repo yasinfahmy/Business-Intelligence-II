@@ -1,6 +1,6 @@
 # Replication with the authors' original notebook (BPIC 2012 A)
 
-This folder contains my replication run of the paper's BPIC12A experiment using the authors' **original `DevPatterns.ipynb`** (the file their README names as the paper code, last updated 30 Aug 2024). I compared it with `DevPatterns_fixed.ipynb` (the authors' later June 2025 rewrite, which Yasin used in `../`).
+This folder contains my replication run of the paper's BPIC12A experiment using the authors' **original `DevPatterns.ipynb`** (the file their README names as the paper code, last updated 30 Aug 2024). I compared it with `DevPatterns_fixed.ipynb` (the authors' later June 2025 rewrite, which Yasin used in `../DevPatterns_fixed`).
 
 ## Result in short
 - **Original notebook:** the process-level swap patterns are found. The deviating variants and patterns match the authors' own results file (`Original Repository/Evaluation/Results/BPIC12A.xlsx`):
