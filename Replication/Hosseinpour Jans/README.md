@@ -1,4 +1,4 @@
-# Table 2 replication: proposed approach on the Hosseinpour & Jans log [15]
+# Table 2 replication: proposed approach and benchmark [12] on the Hosseinpour & Jans log [15]
 
 Replication of the proposed approach of Grohs, van der Aa and Rehse
 (BPM 2024) on the event log and model of Hosseinpour & Jans, using
@@ -150,8 +150,153 @@ Our output: `DevPatterns/Evaluation/hosseinpour_jans_ours.xlsx`
   through docplex 2.32.264; no solver errors on this log
 - Graphviz: standalone installation (see step 2 above)
 - Java 21 is installed on the same machine; it is not needed for
-  this run, but for the benchmark below
+  the proposed-approach run. The benchmark needs Java 8
+  (Temurin 8.0.514.1, see the benchmark section)
+
+## Benchmark [12] (García-Bañuelos et al.) on this log
+
+The benchmark tool (`ProConformance.jar`) does not output pattern
+types. It outputs English sentences per deviating variant (for
+example: `In the log, "Modify PO" occurs after "Goods Receipt"
+and before "Pay"`), which the authors translated into
+inserted / missing / repeated / replace / swap by hand to compute
+precision and recall. We therefore replicated it in three steps:
+run the jar once per variant (t1–t18) and compare the sentences,
+translate our sentences with the authors' own translation rules,
+and compute precision/recall.
+
+### Statement comparison
+
+Our run produced **117 statements**, the authors' committed
+`BehavioralStatements.txt` files contain **126**. 8 of 18 variants
+are identical in content and order; 11 of 18 contain the same set
+of statements once the order of items inside `marking "[...]"`
+(which varies between runs) is ignored. The differences are in
+t4 (ours 3, authors 2), t7 (4 vs 6), t10 (34 vs 39, all of ours
+also in the authors' file), t12 (18 vs 19, 15 shared), t16
+(10 vs 11), t17 (4 vs 5) and t18 (6 vs 6, one sentence differs:
+"Goods Receipt" in ours, "Service Receipt" in theirs). This is
+consistent with the tool's output depending on iteration order,
+which differs between platforms (the authors' material appears to
+come from a Mac; our run is Windows with Temurin Java 8). The
+notebook run in this folder reproduced our earlier statement
+files exactly (same 117 statements; t8, t9 and t10 differ only in
+marking-item order).
+
+### Precision and recall
+
+Computed from our 117 statements with the authors' translation
+rules from `garcia_hosseinpour.xlsx`. Ground truth: inserted 6,
+missing 5, repeated 12, replace 3, swap 4.
+
+| Pattern type | Ours P / R | Authors' statement files, same method P / R | Authors' published `summary_all_logs.xlsx` P / R |
+|---|---|---|---|
+| inserted | 0.079 / 0.833 | 0.070 / 0.833 | 0.057 / 0.833 |
+| missing | 0.278 / 1.000 | 0.250 / 1.000 | 0.227 / 1.000 |
+| repeated | 0.500 / 0.583 | 0.500 / 0.583 | 0.273 / 0.545 |
+| replace | 0.273 / 1.000 | 0.300 / 1.000 | 0.273 / 1.000 |
+| swap | 0.273 / 0.750 | 0.273 / 0.750 | 0.267 / 1.000 |
+
+Our recall is identical to the authors' statement files for all
+five pattern types, and precision is close, so the benchmark
+replication also holds at the precision/recall level. The
+published numbers differ mainly because they were computed from
+the authors' spreadsheet, which contains 154 statements, not the
+126 in their committed statement files (t18 has 39 statements in
+the spreadsheet but 6 in the file; t7 has 1 in the spreadsheet
+but 6 in the file). More predicted statements means lower
+precision, and the published swap recall of 1.000 relies on the
+extra t18 spreadsheet statements; from the statement files,
+theirs and ours both give 0.750. The authors' two summary files
+also disagree slightly with each other on precision. For
+repeated, the authors' ground truth writes t4 as `repeat`
+instead of `repeated`, so their spreadsheet counting drops that
+instance (support 11 instead of 12, recall 0.545).
+
+Runtime recorded by the notebook (`Time` sheet of
+`Benchmark/hosseinpour/garcia.xlsx`): 110.8 s. This includes the
+notebook's Python loops over all 18,000 traces and is therefore
+not directly comparable with the authors' 2.203 s.
+
+### Notes on the authors' benchmark material
+
+- **Java 8 is required.** On Java 21 the jar fails immediately
+  (`NoClassDefFoundError` for
+  `org/processmining/framework/connections/ConnectionCannotBeObtained`):
+  its old jar-in-jar loader cannot load the nested jars. Unpacking
+  it gets further but then fails on `javax/xml/bind/DatatypeConverter`
+  (JAXB, built into Java 8, removed from Java 11 onwards). With a
+  Temurin Java 8 JRE the original jar runs unchanged.
+- **The authors' notebook never calls its own functions**, its
+  settings cell still points at the BINet logs with fixed file
+  indexes, and it uses `time.clock()` (removed in Python 3.8).
+  Its sentence-collection loop writes every variant's sentences
+  into the last row (`for trace in traces:` but indexing with a
+  leftover `i`); the fix is `for i, trace in enumerate(traces):`.
+  All of this is fixed in our committed copy; see below.
+- **Variant order.** The variants occur in `log.xes` in a
+  different order than the authors' t1–t18 folders (which are
+  grouped by pattern type). Rows must be mapped by variant text,
+  never by position; our notebook reorders the rows to the
+  authors' t1–t18 order.
+- **t7 input inconsistency.** `t7/t7.xes` in the authors' material
+  contains a trace that does not occur in `log.xes`
+  (`Create PR` instead of `Sign PO`:
+  `Create PR,Approve PR,Create PO,Create PR,Goods Receipt,Invoice Receipt,Pay`
+  instead of the spreadsheet's t7 variant with `Sign PO`). This
+  explains the authors' t7 statements about `Create PR`
+  substitutions. We report this as found and did not change the
+  input.
+- Pointing the notebook at the jar in
+  `Original Repository/Evaluation/Benchmark/` failed on our
+  machine with "Unable to access jarfile"; copying the jar next
+  to the notebook (as in the authors' layout) works. The copy is
+  83 MB and is not committed.
+
+### Benchmark files
+
+- `Benchmark/garcia_benchmark.ipynb`: the authors' benchmark
+  notebook with these edits: warnings-filter cell at the top;
+  settings cell with fixed paths (log from `../DevPatterns/log.xes`,
+  Java 8 executable, jar next to the notebook) instead of the
+  BINet file-number prompts; `jarWrapper` uses the Java 8
+  executable; `time.clock()` replaced with `time.perf_counter()`;
+  the collection-loop fix above; rows reordered to the authors'
+  t1–t18; and a final cell that actually calls
+  `garcia_perTrace_hosseinpour(log)`. The BINet function is left
+  in the notebook for the later BINet replication.
+- `Benchmark/hosseinpour/garcia.xlsx`: output of our notebook run
+  (sheets `Patterns` and `Time`, 18 rows in t1–t18 order,
+  117 statements).
+- Not committed: the copied `ProConformance.jar`, the copied
+  t1–t18 input folders (`t<i>.xes` and `hosseinpour.pnml` per
+  folder, copied from
+  `Original Repository/Evaluation/Benchmark/output_approach/hosseinpour/`
+  — inputs only, never the authors' output files, so a failed run
+  cannot look successful), and the jar's output files inside the
+  t-folders.
+
+### How to reproduce the benchmark run
+
+1. Install a Java 8 runtime alongside any newer Java, e.g.
+   `winget install -e --id EclipseAdoptium.Temurin.8.JRE`, and note
+   the full path of its `java.exe` (ours:
+   `C:\Program Files\Eclipse Adoptium\jre-8.0.514.1-hotspot\bin\java.exe`;
+   adjust the `JAVA8` line in the notebook settings cell if yours
+   differs).
+2. In `Benchmark/`, place `garcia_benchmark.ipynb` and a copy of
+   `ProConformance.jar` from
+   `Original Repository/Evaluation/Benchmark/`.
+3. Create `Benchmark/hosseinpour/t1` … `t18` and copy into each
+   only `t<i>.xes` and `hosseinpour.pnml` from the corresponding
+   folder in
+   `Original Repository/Evaluation/Benchmark/output_approach/hosseinpour/`.
+4. Open the notebook with the `bi2_old` kernel and Run All. The
+   settings cell must print `exists: True` three times and
+   `traces: 18000`; the last cell ends with
+   `done: hosseinpour/garcia.xlsx written`.
 
 ## Still open for this data source
 
-- Benchmark [12] (García-Bañuelos et al.) on this log.
+- Nothing for Table 2 on this log: proposed approach and
+  benchmark [12] are both replicated above.
